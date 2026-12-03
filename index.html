@@ -12,7 +12,6 @@
 </main><script>
 const $=id=>document.getElementById(id);
 let names=['Scarlett','Valentina','Jade','Bella','Monica','Kiara','Lola','Raven','Amber','Nikki','Angel','Maya','Summer','Ruby','Chloe','Adriana'], selected=names[0], outfits={};
-try{outfits=JSON.parse(localStorage.getItem('curvyOutfits')||'{}')}catch(e){}
 const tabs={models:'Modellen',creator:'Creator',body:'Body',outfit:'Outfit',videos:'Video',refs:'Referenties',gallery:'Galerij',settings:'Instellingen'};
 Object.entries(tabs).forEach(([id,label])=>{let b=document.createElement('button');b.textContent=label;b.id='tab'+id;b.onclick=()=>show(id);$('nav').append(b)});
 function show(id){document.querySelectorAll('section').forEach(s=>s.classList.toggle('active',s.id===id));Object.keys(tabs).forEach(t=>$('tab'+t).classList.toggle('active',t===id));if(id==='outfit')loadOutfit();if(id==='videos')$('outsummary').textContent=outfits[selected]?Object.values(outfits[selected]).flat().join(' · '):'Nog geen outfit bewaard';window.scrollTo(0,0)}
@@ -22,15 +21,19 @@ const fields={'Type':['Bikini','Corset','Lingerie','Body','Nachtjapon'],'Kleur':
 Object.entries(fields).forEach(([k,opts])=>{let l=document.createElement('label');l.textContent=k;let s=document.createElement('select');s.id='f'+k;opts.forEach(o=>s.add(new Option(o,o)));$('fields').append(l,s)});
 ['Panty','Fishnet','Kousen'].forEach(x=>{let l=document.createElement('label'),c=document.createElement('input');c.type='checkbox';c.value=x;l.append(c,document.createTextNode(' '+x));$('extras').append(l)});
 function loadOutfit(){$('outmodel').textContent=selected;$('status').textContent='';let o=outfits[selected]||{};Object.keys(fields).forEach(k=>$('f'+k).value=o[k]||fields[k][0]);$('extras').querySelectorAll('input').forEach(c=>c.checked=(o.Extras||[]).includes(c.value))}
-function saveOutfit(){let o={};Object.keys(fields).forEach(k=>o[k]=$('f'+k).value);o.Extras=[...$('extras').querySelectorAll('input:checked')].map(c=>c.value);outfits[selected]=o;try{localStorage.setItem('curvyOutfits',JSON.stringify(outfits));$('status').textContent='Outfit lokaal bewaard voor '+selected}catch(e){$('status').textContent='Outfit bewaard voor deze sessie.'}}
+async function saveOutfit(){
+const model=selected, o={};
+Object.keys(fields).forEach(k=>o[k]=$('f'+k).value);
+o.Extras=[...$('extras').querySelectorAll('input:checked')].map(c=>c.value);
+$('status').textContent='Outfit opslaan...';
+try{await window.saveOutfitOnline(model,o);outfits[model]=o;if(selected===model)$('status').textContent='Outfit online bewaard voor '+model;}
+catch(e){if(selected===model)$('status').textContent='Opslaan mislukt: '+e.message;}
+}
 ['Buste','Heupen','Curvy factor'].forEach(x=>{let l=document.createElement('label'),r=document.createElement('input');r.type='range';r.value=85;l.textContent=x+' · 85';r.oninput=()=>l.textContent=x+' · '+r.value;$('sliders').append(l,r)});
 ['Solo Video','Boy & Girl','Escort Story'].forEach(x=>{let b=document.createElement('button');b.textContent=x;b.onclick=()=>{$('mode').textContent=x;[...$('modes').children].forEach(c=>c.classList.toggle('active',c===b))};$('modes').append(b)});$('modes').firstChild.classList.add('active');
 function preview(input,id){let f=input.files[0];if(!f)return;let e=document.createElement(f.type.startsWith('video')?'video':'img');e.src=URL.createObjectURL(f);e.controls=true;$(id).replaceChildren(e)}
 render();show('models');
-</script></html>
-
-
-<style>
+</script><style>
 #loginScreen {
   position: fixed;
   inset: 0;
@@ -57,17 +60,16 @@ render();show('models');
   <p id="loginStatus">Firebase laden...</p>
 </div>
 
+
 <script type="module">
-import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
-
-import {
-  getAuth,
-  GoogleAuthProvider,
-  signInWithPopup,
-  onAuthStateChanged,
-  signOut
-} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
-
+const status=document.getElementById("loginStatus");
+const screen=document.getElementById("loginScreen");
+const button=document.getElementById("firebaseLogin");
+const uid="6gv9WZgl0CaX2tI9q9WSy1tyNqw1";
+try {
+const {initializeApp}=await import("https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js");
+const {getAuth,GoogleAuthProvider,signInWithPopup,onAuthStateChanged,signOut}=await import("https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js");
+const {getFirestore,doc,setDoc,getDocs,collection}=await import("https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js");
 const firebaseConfig = {
   apiKey: "AIzaSyCd-UhRT-qy1Jq6Zfuk0tII7A5fblWfhMo",
   authDomain: "project-20e373b9-ee6c-48df-b2f.firebaseapp.com",
@@ -76,102 +78,33 @@ const firebaseConfig = {
   messagingSenderId: "539385745907",
   appId: "1:539385745907:web:b43501a314dac1a11c8286"
 };
-
-const app = initializeApp(firebaseConfig);
-
-import {
-  getFirestore,
-  doc,
-  setDoc,
-  getDoc
-} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
-
-const db = getFirestore(app);
-
-
-async function saveOutfit() {
-  const model = selected;
-  let o = {};
-
-  Object.keys(fields).forEach(k => {
-    o[k] = $('f' + k).value;
-  });
-
-  o.Extras = [...$('extras')
-    .querySelectorAll('input:checked')]
-    .map(c => c.value);
-
-  $('status').textContent = 'Outfit opslaan...';
-
-  try {
-    await window.saveOutfitOnline(model, o);
-    outfits[model] = o;
-
-    $('status').textContent =
-      'Outfit online bewaard voor ' + model;
-  } catch (error) {
-    $('status').textContent =
-      'Opslaan mislukt: ' + error.message;
-  }
-}
-
-
-  await setDoc(
-    doc(db, "users", user.uid, "outfits", model),
-    outfit
-  );
+const app=initializeApp(firebaseConfig), auth=getAuth(app), db=getFirestore(app);
+const provider=new GoogleAuthProvider();
+window.saveOutfitOnline=async(model,outfit)=>{
+if(auth.currentUser?.uid!==uid)throw new Error("Geen toegang");
+await setDoc(doc(db,"users",uid,"outfits",encodeURIComponent(model)),outfit);
 };
-
-window.loadOutfitOnline = async function(model) {
-  const user = auth.currentUser;
-  if (!user || user.uid !== "6gv9WZgl0CaX2tI9q9WSy1tyNqw1") {
-    throw new Error("Geen toegang");
-  }
-
-  const result = await getDoc(
-    doc(db, "users", user.uid, "outfits", model)
-  );
-
-  return result.exists() ? result.data() : null;
-};
-
-const provider = new GoogleAuthProvider();
-
-const loginScreen = document.getElementById("loginScreen");
-const loginButton = document.getElementById("firebaseLogin");
-const status = document.getElementById("loginStatus");
-
-loginButton.disabled = false;
-status.textContent = "Log in met je Google-account";
-
-loginButton.onclick = async () => {
-  try {
-    await signInWithPopup(auth, provider);
-  } catch (error) {
-    status.textContent = error.code;
-  }
-};
-
-
-onAuthStateChanged(auth, async user => {
-  if (user && user.uid === "6gv9WZgl0CaX2tI9q9WSy1tyNqw1") {
-    loginScreen.hidden = true;
-  } else {
-    loginScreen.hidden = false;
-    if (user) {
-      await signOut(auth);
-      status.textContent = "Geen toegang tot deze studio.";
-    }
-  }
+button.disabled=false;
+status.textContent="Log in met je Google-account";
+button.onclick=async()=>{try{await signInWithPopup(auth,provider)}catch(e){status.textContent=e.code||e.message}};
+onAuthStateChanged(auth,async user=>{
+screen.hidden=false;
+outfits={};
+if(!user)return;
+if(user.uid!==uid){await signOut(auth);status.textContent="Geen toegang tot deze studio.";return;}
+status.textContent="Outfits laden...";
+try{
+const snapshot=await getDocs(collection(db,"users",uid,"outfits"));
+if(auth.currentUser?.uid!==uid)return;
+snapshot.forEach(d=>{outfits[decodeURIComponent(d.id)]=d.data()});
+}catch(e){alert("Outfits laden mislukt: "+e.message);}
+if(auth.currentUser?.uid!==uid)return;
+show("models");
+screen.hidden=true;
 });
-
-
-const logout = document.createElement("button");
-logout.textContent = "Uitloggen";
-logout.onclick = async () => {
-  await signOut(auth);
-};
-
+const logout=document.createElement("button");
+logout.textContent="Uitloggen";
+logout.onclick=async()=>{await signOut(auth);location.reload()};
 document.querySelector("header").appendChild(logout);
-</script>
-</html>
+}catch(e){status.textContent="Firebase-fout: "+e.message;}
+</script></html>
