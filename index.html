@@ -88,11 +88,33 @@ import {
 
 const db = getFirestore(app);
 
-window.saveOutfitOnline = async function(model, outfit) {
-  const user = auth.currentUser;
-  if (!user || user.uid !== "6gv9WZgl0CaX2tI9q9WSy1tyNqw1") {
-    throw new Error("Geen toegang");
+
+async function saveOutfit() {
+  const model = selected;
+  let o = {};
+
+  Object.keys(fields).forEach(k => {
+    o[k] = $('f' + k).value;
+  });
+
+  o.Extras = [...$('extras')
+    .querySelectorAll('input:checked')]
+    .map(c => c.value);
+
+  $('status').textContent = 'Outfit opslaan...';
+
+  try {
+    await window.saveOutfitOnline(model, o);
+    outfits[model] = o;
+
+    $('status').textContent =
+      'Outfit online bewaard voor ' + model;
+  } catch (error) {
+    $('status').textContent =
+      'Opslaan mislukt: ' + error.message;
   }
+}
+
 
   await setDoc(
     doc(db, "users", user.uid, "outfits", model),
