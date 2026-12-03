@@ -29,6 +29,7 @@ function preview(input,id){let f=input.files[0];if(!f)return;let e=document.crea
 render();show('models');
 </script></html>
 
+
 <style>
 #loginScreen {
   position: fixed;
@@ -49,48 +50,62 @@ render();show('models');
 
 <div id="loginScreen">
   <h1>Curvy AI Studio</h1>
-  <p>Welkom in jouw persoonlijke AI Studio</p>
-  <div id="googleLogin"></div>
-  <p id="loginStatus">Google-login laden...</p>
+  <p>Jouw persoonlijke AI Studio</p>
+  <button id="firebaseLogin" disabled>
+    Inloggen met Google
+  </button>
+  <p id="loginStatus">Firebase laden...</p>
 </div>
 
-<script>
-function handleGoogleLogin(response) {
-  if (!response.credential) return;
-  document.getElementById('loginScreen').hidden = true;
-}
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 
-function initGoogleLogin() {
-  google.accounts.id.initialize({
-    client_id: "539385745907-uokkt9m176u4asd50k009o3tn272chph.apps.googleusercontent.com",
-    callback: handleGoogleLogin,
-    auto_select: false
-  });
+import {
+  getAuth,
+  GoogleAuthProvider,
+  signInWithPopup,
+  onAuthStateChanged,
+  signOut
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 
-  google.accounts.id.renderButton(
-    document.getElementById("googleLogin"),
-    {
-      theme: "outline",
-      size: "large",
-      text: "signin_with"
-    }
-  );
-
-  document.getElementById("loginStatus").textContent =
-    "Log in met je Google-account";
-}
-
-const logoutButton = document.createElement("button");
-logoutButton.textContent = "Uitloggen";
-logoutButton.onclick = function() {
-  google.accounts.id.disableAutoSelect();
-  location.reload();
+const firebaseConfig = {
+  apiKey: "AIzaSyCd-UhRT-qy1Jq6Zfuk0tII7A5fblWfhMo",
+  authDomain: "project-20e373b9-ee6c-48df-b2f.firebaseapp.com",
+  projectId: "project-20e373b9-ee6c-48df-b2f",
+  storageBucket: "project-20e373b9-ee6c-48df-b2f.firebasestorage.app",
+  messagingSenderId: "539385745907",
+  appId: "1:539385745907:web:b43501a314dac1a11c8286"
 };
-document.querySelector("header").appendChild(logoutButton);
-</script>
 
-<script
-  src="https://accounts.google.com/gsi/client"
-  onload="initGoogleLogin()"
-  async defer>
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const provider = new GoogleAuthProvider();
+
+const loginScreen = document.getElementById("loginScreen");
+const loginButton = document.getElementById("firebaseLogin");
+const status = document.getElementById("loginStatus");
+
+loginButton.disabled = false;
+status.textContent = "Log in met je Google-account";
+
+loginButton.onclick = async () => {
+  try {
+    await signInWithPopup(auth, provider);
+  } catch (error) {
+    status.textContent = error.code;
+  }
+};
+
+onAuthStateChanged(auth, user => {
+  loginScreen.hidden = !!user;
+});
+
+const logout = document.createElement("button");
+logout.textContent = "Uitloggen";
+logout.onclick = async () => {
+  await signOut(auth);
+};
+
+document.querySelector("header").appendChild(logout);
 </script>
+</html>
