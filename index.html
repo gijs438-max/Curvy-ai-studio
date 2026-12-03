@@ -96,9 +96,19 @@ loginButton.onclick = async () => {
   }
 };
 
-onAuthStateChanged(auth, user => {
-  loginScreen.hidden = !!user;
+
+onAuthStateChanged(auth, async user => {
+  if (user && user.uid === "6gv9WZgl0CaX2tI9q9WSy1tyNqw1") {
+    loginScreen.hidden = true;
+  } else {
+    loginScreen.hidden = false;
+    if (user) {
+      await signOut(auth);
+      status.textContent = "Geen toegang tot deze studio.";
+    }
+  }
 });
+
 
 const logout = document.createElement("button");
 logout.textContent = "Uitloggen";
