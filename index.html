@@ -3,7 +3,7 @@
  .modelphoto{width:100%;aspect-ratio:3/4;object-fit:cover;object-position:center top}.model{overflow:hidden;min-width:0}</style><header><small>PERSONAL STUDIO · DEMO</small><h1>Curvy AI Studio</h1><p>Gekozen model: <strong id="chosen">Scarlett</strong></p></header><nav id="nav"></nav><main>
 <section id="models" class="active"><h2>Model Studio</h2><p>Kies een fictief volwassen model. Selecteer een modelkaart.</p><div class="grid" id="cards"></div></section>
 <section id="creator"><h2>Model Creator</h2><label>Naam</label><input id="newname"><label>Haarkleur</label><select><option>Blond</option><option>Brunette</option></select><label>Beschrijving</label><textarea></textarea><button class="primary" onclick="addModel()">Model toevoegen</button></section>
-<section id="body"><h2>Body Creator</h2><div id="sliders"></div><p>Voorbeeldinstellingen, nog geen beeldgeneratie.</p></section>
+<section id="body"><h2>Body Creator</h2><p>Gekozen model: <strong id="bodymodel"></strong></p><div id="sliders"></div><button class="primary" onclick="saveBody()">Lichaamsinstellingen bewaren</button><p id="bodystatus" aria-live="polite"></p><p>Instelwaarden voor modeportretten; afbeeldingen veranderen nog niet.</p></section>
 <section id="outfit"><h2>Outfit Studio</h2><p>Ontwerp de outfit voor <strong id="outmodel"></strong>.</p><div id="fields"></div><label>Extra’s</label><div id="extras"></div><button class="primary" onclick="saveOutfit()">Outfit bewaren</button><p id="status"></p></section>
 <section id="videos"><h2>Video Studio</h2><div class="grid" id="modes"></div><div class="panel"><h3 id="mode">Solo Video</h3><label>Scènebeschrijving</label><textarea placeholder="Beschrijf een niet-expliciete scène"></textarea><label>Kleding</label><p id="outsummary"></p><button onclick="show('outfit')">Outfit aanpassen</button><label>Cliplengte</label><select><option>5 seconden</option><option>10 seconden</option><option>15 seconden</option></select><label>Camera</label><select><option>Frontaal</option><option>Close-up</option><option>POV</option><option>Breed beeld</option></select><label>Referentie</label><input type="file" accept="image/*,video/*" onchange="preview(this,'vpreview')"><div id="vpreview"></div><p>Montage: clip 1 · clip 2 · clip 3</p><button class="primary" onclick="alert('Dit is een interface-demo. Er is geen AI-generator gekoppeld.')">Video voorbereiden</button></div></section>
 <section id="refs"><h2>Reference Library</h2><p>Lokale voorbeeldweergave</p><input type="file" accept="image/*,video/*" onchange="preview(this,'rpreview')"><div id="rpreview"></div></section>
@@ -14,7 +14,7 @@ const $=id=>document.getElementById(id);
 let names=['Scarlett','Valentina','Jade','Bella','Monica','Kiara','Lola','Raven','Amber','Nikki','Angel','Maya','Summer','Ruby','Chloe','Adriana'], selected=names[0], outfits={};
 const tabs={models:'Modellen',creator:'Creator',body:'Body',outfit:'Outfit',videos:'Video',refs:'Referenties',gallery:'Galerij',settings:'Instellingen'};
 Object.entries(tabs).forEach(([id,label])=>{let b=document.createElement('button');b.textContent=label;b.id='tab'+id;b.onclick=()=>show(id);$('nav').append(b)});
-function show(id){document.querySelectorAll('section').forEach(s=>s.classList.toggle('active',s.id===id));Object.keys(tabs).forEach(t=>$('tab'+t).classList.toggle('active',t===id));if(id==='outfit')loadOutfit();if(id==='videos')$('outsummary').textContent=outfits[selected]?Object.values(outfits[selected]).flat().join(' · '):'Nog geen outfit bewaard';window.scrollTo(0,0)}
+function show(id){document.querySelectorAll('section').forEach(s=>s.classList.toggle('active',s.id===id));Object.keys(tabs).forEach(t=>$('tab'+t).classList.toggle('active',t===id));if(id==='outfit')loadOutfit();if(id==='body')loadBody();if(id==='videos')$('outsummary').textContent=outfits[selected]?Object.values(outfits[selected]).flat().join(' · '):'Nog geen outfit bewaard';window.scrollTo(0,0)}
 function render(){ $('cards').replaceChildren();names.forEach(n=>{let b=document.createElement('button');b.className='model'+(n===selected?' active':'');const photos={Scarlett:'IMG_9848.png',Adriana:'IMG_9849.png'};let s=document.createElement(photos[n]?'img':'span');if(photos[n]){s.src=photos[n];s.alt=n;s.className='modelphoto';s.onerror=()=>{let placeholder=document.createElement('span');placeholder.textContent='◇';s.replaceWith(placeholder)}}else{s.textContent='◇'}b.append(s,document.createTextNode(n));b.onclick=()=>{selected=n;$('chosen').textContent=n;render();show('outfit')};$('cards').append(b)})}
 function addModel(){let n=$('newname').value.trim();if(n&&!names.includes(n)){names.push(n);selected=n;$('chosen').textContent=n;render();show('outfit')}}
 const fields={'Type':['Bikini','Corset','Lingerie','Body','Nachtjapon'],'Kleur':['Zwart','Rood','Roze','Paars','Wit','Groen'],'Print':['Effen','Panterprint','Bloemetjes'],'Stijl':['Elegant','Glamour','Speels']};
@@ -29,7 +29,13 @@ $('status').textContent='Outfit opslaan...';
 try{await window.saveOutfitOnline(model,o);outfits[model]=o;if(selected===model)$('status').textContent='Outfit online bewaard voor '+model;}
 catch(e){if(selected===model)$('status').textContent='Opslaan mislukt: '+e.message;}
 }
-['Buste','Heupen','Curvy factor'].forEach(x=>{let l=document.createElement('label'),r=document.createElement('input');r.type='range';r.value=85;l.textContent=x+' · 85';r.oninput=()=>l.textContent=x+' · '+r.value;$('sliders').append(l,r)});
+const bodyDefaults={Borstomvang:50,Bilomvang:0,Heupbreedte:50,Taille:50,Lichaamslengte:50,Bovenbeenomvang:50};
+let bodies={};
+const bodyInputs={};
+Object.keys(bodyDefaults).forEach(k=>{const l=document.createElement('label'),r=document.createElement('input');r.type='range';r.min=0;r.max=100;r.step=1;r.id='body-'+k;l.htmlFor=r.id;r.oninput=()=>{l.textContent=k+' · '+r.value+'%';};bodyInputs[k]={l,r};$('sliders').append(l,r);});
+function loadBody(){ $('bodymodel').textContent=selected;$('bodystatus').textContent='';Object.entries(bodyInputs).forEach(([k,{l,r}])=>{r.value=bodies[selected]?.[k]??bodyDefaults[k];l.textContent=k+' · '+r.value+'%';}); }
+async function saveBody(){const model=selected,o={};Object.entries(bodyInputs).forEach(([k,{r}])=>o[k]=Number(r.value));$('bodystatus').textContent='Opslaan...';try{await window.saveBodyOnline(model,o);bodies[model]=o;if(selected===model)$('bodystatus').textContent='Online bewaard voor '+model;}catch(e){if(selected===model)$('bodystatus').textContent='Opslaan mislukt: '+e.message;}}
+
 ['Solo Video','Boy & Girl','Escort Story'].forEach(x=>{let b=document.createElement('button');b.textContent=x;b.onclick=()=>{$('mode').textContent=x;[...$('modes').children].forEach(c=>c.classList.toggle('active',c===b))};$('modes').append(b)});$('modes').firstChild.classList.add('active');
 function preview(input,id){let f=input.files[0];if(!f)return;let e=document.createElement(f.type.startsWith('video')?'video':'img');e.src=URL.createObjectURL(f);e.controls=true;$(id).replaceChildren(e)}
 render();show('models');
@@ -84,12 +90,17 @@ window.saveOutfitOnline=async(model,outfit)=>{
 if(auth.currentUser?.uid!==uid)throw new Error("Geen toegang");
 await setDoc(doc(db,"users",uid,"outfits",encodeURIComponent(model)),outfit);
 };
+window.saveBodyOnline=async(model,body)=>{
+if(auth.currentUser?.uid!==uid)throw new Error("Geen toegang");
+await setDoc(doc(db,"users",uid,"bodies",encodeURIComponent(model)),body);
+};
 button.disabled=false;
 status.textContent="Log in met je Google-account";
 button.onclick=async()=>{try{await signInWithPopup(auth,provider)}catch(e){status.textContent=e.code||e.message}};
 onAuthStateChanged(auth,async user=>{
 screen.hidden=false;
 outfits={};
+bodies={};
 if(!user)return;
 if(user.uid!==uid){await signOut(auth);status.textContent="Geen toegang tot deze studio.";return;}
 status.textContent="Outfits laden...";
@@ -98,6 +109,12 @@ const snapshot=await getDocs(collection(db,"users",uid,"outfits"));
 if(auth.currentUser?.uid!==uid)return;
 snapshot.forEach(d=>{outfits[decodeURIComponent(d.id)]=d.data()});
 }catch(e){alert("Outfits laden mislukt: "+e.message);}
+if(auth.currentUser?.uid!==uid)return;
+try{
+const bodySnapshot=await getDocs(collection(db,"users",uid,"bodies"));
+if(auth.currentUser?.uid!==uid)return;
+bodySnapshot.forEach(d=>{bodies[decodeURIComponent(d.id)]=d.data()});
+}catch(e){alert("Lichaamsinstellingen laden mislukt: "+e.message);}
 if(auth.currentUser?.uid!==uid)return;
 show("models");
 screen.hidden=true;
